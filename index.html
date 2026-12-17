@@ -6,6 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0d0b14">
 <title>Reverse It!</title>
+<meta name="claude:search" content="Reverse It! is a two-player party game. One player records a word, the other listens to it backwards and imitates it, and the imitation is reversed to guess the original. Dark purple mobile-friendly interface with big record buttons.">
 <style>
   :root { --bg:#0d0b14; --card:#181426; --line:#2b2442; --purple:#8b5cf6; --purple2:#c084fc; --text:#f4f1ff; --muted:#9a93b8; --red:#ff4d6d; --green:#34d399; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -70,6 +71,7 @@
       <button class="btn primary" data-start>Start Recording</button>
       <button class="btn" data-stop disabled>Stop Recording</button>
     </div>
+    <label class="btn ghost" data-uploadlbl>📁 Or upload an audio file<input type="file" accept="audio/*" capture hidden data-file></label>
     <div class="player hidden" data-review>
       <div class="label">Your original</div>
       <div class="bar"><b></b></div>
@@ -100,6 +102,7 @@
       <button class="btn primary" data-start>Start Recording</button>
       <button class="btn" data-stop disabled>Stop Recording</button>
     </div>
+    <label class="btn ghost" data-uploadlbl>📁 Or upload an audio file<input type="file" accept="audio/*" capture hidden data-file></label>
     <div class="player hidden" data-review>
       <div class="label">Your imitation</div>
       <div class="bar"><b></b></div>
@@ -207,13 +210,13 @@
 
   async function recordOnce(onTick) {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      throw new Error('Microphone not available. Open this page over HTTPS in Safari or Chrome.');
+      throw new Error('Microphone not available here. Open over HTTPS in Safari/Chrome, or use the upload button below.');
     }
     getCtx(); // unlock audio during this tap
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
     catch (e) {
-      if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) throw new Error('Microphone permission denied. Allow mic access in your browser settings and try again.');
+      if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) throw new Error('Microphone blocked. Allow mic access, or use the upload button to pick a recording.');
       if (e && e.name === 'NotFoundError') throw new Error('No microphone found.');
       throw new Error('Could not start the microphone: ' + (e && e.message || e));
     }
@@ -276,6 +279,12 @@
       } catch (e) { showError(e.message); busy = false; }
     }
     function end() { if (handle) handle.stop(); }
+    $('[data-file]', card).onchange = async e => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      showError(''); stopPlayback();
+      try { onResult(await decode(await f.arrayBuffer())); review.classList.remove('hidden'); next.classList.remove('hidden'); }
+      catch (err) { showError('Could not read that audio file.'); }
+    };
     mic.onclick = () => (handle ? end() : begin());
     start.onclick = begin; stop.onclick = end;
     $('[data-play]', review).onclick = () => S[key] && play(S[key], $('.bar', review));

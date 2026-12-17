@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0d0b14">
+<title>Reverse It!</title>
+<style>
+  :root { --bg:#0d0b14; --card:#181426; --line:#2b2442; --purple:#8b5cf6; --purple2:#c084fc; --text:#f4f1ff; --muted:#9a93b8; --red:#ff4d6d; --green:#34d399; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Rounded","Segoe UI",Roboto,sans-serif; }
+  body { display:flex; justify-content:center; background:radial-gradient(circle at 50% -10%, #2a1856 0%, var(--bg) 55%); }
+  #app { width:100%; max-width:480px; min-height:100%; display:flex; flex-direction:column; align-items:center;
+    padding:calc(20px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom)); }
+  h1 { margin:0; font-size:2rem; letter-spacing:-.5px; }
+  h1 span { color:var(--purple2); }
+  .steps { display:flex; gap:8px; margin:18px 0 6px; width:100%; }
+  .dot { flex:1; text-align:center; font-size:.7rem; color:var(--muted); }
+  .dot i { display:block; height:6px; border-radius:3px; background:var(--line); margin-bottom:6px; transition:.3s; }
+  .dot.done i { background:var(--purple); opacity:.6; }
+  .dot.active i { background:linear-gradient(90deg,var(--purple),var(--purple2)); }
+  .dot.active { color:var(--text); font-weight:600; }
+  .card { width:100%; background:var(--card); border:1px solid var(--line); border-radius:24px; padding:22px 18px;
+    margin-top:14px; display:flex; flex-direction:column; align-items:center; gap:16px; text-align:center; flex:1; justify-content:center; }
+  .card h2 { margin:0; font-size:1.3rem; }
+  .card p { margin:0; color:var(--muted); font-size:.95rem; line-height:1.4; }
+  .hidden { display:none !important; }
+  .mic { width:132px; height:132px; border-radius:50%; border:0; cursor:pointer; color:#fff;
+    background:radial-gradient(circle at 35% 30%, var(--purple2), var(--purple) 60%, #5b21b6);
+    box-shadow:0 10px 40px rgba(139,92,246,.5); display:flex; align-items:center; justify-content:center; transition:transform .15s; }
+  .mic:active { transform:scale(.94); }
+  .mic svg { width:56px; height:56px; fill:currentColor; }
+  .mic.rec { background:radial-gradient(circle at 35% 30%, #ff8fa3, var(--red) 60%, #b4143a); animation:pulse 1.2s infinite; }
+  @keyframes pulse { 0% { box-shadow:0 0 0 0 rgba(255,77,109,.6);} 70% { box-shadow:0 0 0 34px rgba(255,77,109,0);} 100% { box-shadow:0 0 0 0 rgba(255,77,109,0);} }
+  .timer { font-variant-numeric:tabular-nums; font-size:1.6rem; font-weight:700; display:flex; align-items:center; gap:10px; min-height:2rem; }
+  .timer .led { width:12px; height:12px; border-radius:50%; background:var(--line); }
+  .timer.rec .led { background:var(--red); animation:blink 1s infinite; }
+  @keyframes blink { 50% { opacity:.2; } }
+  .row { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; width:100%; }
+  button.btn { appearance:none; border:1px solid var(--line); background:#221b38; color:var(--text); font:inherit; font-weight:600;
+    padding:14px 20px; border-radius:16px; cursor:pointer; min-height:50px; display:inline-flex; align-items:center; gap:8px; }
+  button.btn:active { transform:scale(.97); }
+  button.btn.primary { background:linear-gradient(135deg,var(--purple),#6d28d9); border:0; box-shadow:0 6px 20px rgba(139,92,246,.4); }
+  button.btn.big { width:100%; justify-content:center; font-size:1.05rem; }
+  button.btn.ghost { background:transparent; }
+  button.btn:disabled { opacity:.4; }
+  .player { width:100%; background:#120f1f; border:1px solid var(--line); border-radius:18px; padding:14px; display:flex; flex-direction:column; gap:10px; }
+  .player .label { font-size:.8rem; color:var(--purple2); text-transform:uppercase; letter-spacing:.08em; font-weight:700; }
+  .bar { height:6px; background:var(--line); border-radius:3px; overflow:hidden; }
+  .bar b { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--purple),var(--purple2)); }
+  #err { margin-top:12px; color:#ffb4c0; background:rgba(255,77,109,.1); border:1px solid rgba(255,77,109,.4);
+    padding:10px 14px; border-radius:12px; font-size:.9rem; width:100%; text-align:center; }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>Reverse <span>It!</span></h1>
+  <div class="steps" id="steps"></div>
+  <div id="err" class="hidden"></div>
+
+  <!-- Step 1 -->
+  <section class="card" data-step="1">
+    <h2>🎙️ Player 1: say a secret word</h2>
+    <p>Record a word or short phrase. Don't let Player 2 hear it!</p>
+    <div class="timer" data-timer><span class="led"></span><span class="t">0:00</span></div>
+    <button class="mic" data-mic aria-label="Start recording"></button>
+    <div class="row">
+      <button class="btn primary" data-start>Start Recording</button>
+      <button class="btn" data-stop disabled>Stop Recording</button>
+    </div>
+    <div class="player hidden" data-review>
+      <div class="label">Your original</div>
+      <div class="bar"><b></b></div>
+      <div class="row">
+        <button class="btn" data-play>▶ Play</button>
+        <button class="btn" data-stopplay>■ Stop</button>
+        <button class="btn ghost" data-redo>↺ Re-record</button>
+      </div>
+    </div>
+    <button class="btn primary big hidden" data-next>Pass the phone to Player 2 →</button>
+  </section>
+
+  <!-- Step 2 -->
+  <section class="card" data-step="2">
+    <h2>👂 Player 2: copy what you hear</h2>
+    <p>Listen to the backwards sound as many times as you like, then record yourself imitating it <b>exactly</b>.</p>
+    <div class="player">
+      <div class="label">Reversed secret</div>
+      <div class="bar"><b></b></div>
+      <div class="row">
+        <button class="btn primary" data-play>▶ Play</button>
+        <button class="btn" data-stopplay>■ Stop</button>
+      </div>
+    </div>
+    <div class="timer" data-timer><span class="led"></span><span class="t">0:00</span></div>
+    <button class="mic" data-mic aria-label="Start recording"></button>
+    <div class="row">
+      <button class="btn primary" data-start>Start Recording</button>
+      <button class="btn" data-stop disabled>Stop Recording</button>
+    </div>
+    <div class="player hidden" data-review>
+      <div class="label">Your imitation</div>
+      <div class="bar"><b></b></div>
+      <div class="row">
+        <button class="btn" data-play>▶ Play</button>
+        <button class="btn" data-stopplay>■ Stop</button>
+        <button class="btn ghost" data-redo>↺ Re-record</button>
+      </div>
+    </div>
+    <button class="btn primary big hidden" data-next>Reverse my imitation →</button>
+  </section>
+
+  <!-- Step 3 -->
+  <section class="card" data-step="3">
+    <h2>🔮 What did you say?</h2>
+    <p>This is your imitation played backwards. Can you guess the original word?</p>
+    <div class="player">
+      <div class="label">Imitation, reversed</div>
+      <div class="bar"><b></b></div>
+      <div class="row">
+        <button class="btn primary" data-play>▶ Play</button>
+        <button class="btn" data-stopplay>■ Stop</button>
+      </div>
+    </div>
+    <button class="btn big" data-reveal>👀 Reveal Original</button>
+    <div class="player hidden" data-revealed>
+      <div class="label">The original</div>
+      <div class="bar"><b></b></div>
+      <div class="row">
+        <button class="btn primary" data-play>▶ Play</button>
+        <button class="btn" data-stopplay>■ Stop</button>
+      </div>
+    </div>
+    <button class="btn primary big" data-new>🔁 New Round</button>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  const MIC_SVG = '<svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>';
+  const STEP_NAMES = ['Record', 'Imitate', 'Guess'];
+  const MAX_SECONDS = 20;
+  const $ = (s, r) => (r || document).querySelector(s);
+
+  // ---- Audio context (created/resumed on user gesture for iOS) ----
+  let ctx = null;
+  function getCtx() {
+    if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; ctx = new AC(); }
+    if (ctx.state !== 'running') { try { ctx.resume(); } catch (e) {} }
+    return ctx;
+  }
+
+  // ---- Format detection ----
+  function pickMime() {
+    if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+    const list = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/aac'];
+    for (const t of list) { if (MediaRecorder.isTypeSupported(t)) return t; }
+    return '';
+  }
+
+  // ---- Decode & reverse ----
+  function decode(arrayBuffer) {
+    const c = getCtx();
+    return new Promise((resolve, reject) => {
+      // callback form works on old Safari too; promise form on new
+      const p = c.decodeAudioData(arrayBuffer, resolve, reject);
+      if (p && p.catch) p.catch(reject);
+    });
+  }
+  function reverseBuffer(buf) {
+    const out = getCtx().createBuffer(buf.numberOfChannels, buf.length, buf.sampleRate);
+    for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+      const src = buf.getChannelData(ch), dst = out.getChannelData(ch);
+      for (let i = 0, n = src.length; i < n; i++) dst[i] = src[n - 1 - i];
+    }
+    return out;
+  }
+  window.__reverseBuffer = reverseBuffer; // exposed for testing
+
+  // ---- Playback with progress ----
+  let current = null;
+  function stopPlayback() {
+    if (current) { try { current.src.onended = null; current.src.stop(); } catch (e) {} cancelAnimationFrame(current.raf); current.reset(); current = null; }
+  }
+  function play(buffer, bar) {
+    stopPlayback();
+    const c = getCtx();
+    const src = c.createBufferSource();
+    src.buffer = buffer; src.connect(c.destination);
+    const start = c.currentTime;
+    const fill = bar ? bar.querySelector('b') : null;
+    const state = { src, raf: 0, reset() { if (fill) fill.style.width = '0'; } };
+    const tick = () => {
+      if (fill) fill.style.width = Math.min(100, ((c.currentTime - start) / buffer.duration) * 100) + '%';
+      state.raf = requestAnimationFrame(tick);
+    };
+    src.onended = () => { cancelAnimationFrame(state.raf); state.reset(); if (current === state) current = null; };
+    current = state; src.start(0); tick();
+  }
+
+  // ---- Recorder ----
+  function showError(msg) { const e = $('#err'); e.textContent = msg; e.classList.toggle('hidden', !msg); }
+  function fmt(s) { return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); }
+
+  async function recordOnce(onTick) {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error('Microphone not available. Open this page over HTTPS in Safari or Chrome.');
+    }
+    getCtx(); // unlock audio during this tap
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch (e) {
+      if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) throw new Error('Microphone permission denied. Allow mic access in your browser settings and try again.');
+      if (e && e.name === 'NotFoundError') throw new Error('No microphone found.');
+      throw new Error('Could not start the microphone: ' + (e && e.message || e));
+    }
+    const mime = pickMime();
+    let rec;
+    try { rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); }
+    catch (e) { stream.getTracks().forEach(t => t.stop()); throw new Error('Recording is not supported in this browser.'); }
+    const chunks = [];
+    rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    const t0 = Date.now();
+    const iv = setInterval(() => { const s = (Date.now() - t0) / 1000; onTick(s); if (s >= MAX_SECONDS) handle.stop(); }, 100);
+    let resolveDone, rejectDone;
+    const done = new Promise((res, rej) => { resolveDone = res; rejectDone = rej; });
+    rec.onstop = async () => {
+      clearInterval(iv);
+      stream.getTracks().forEach(t => t.stop()); // release mic
+      try {
+        const blob = new Blob(chunks, { type: rec.mimeType || mime || 'audio/mp4' });
+        if (!blob.size) throw new Error('Nothing was recorded. Try again.');
+        const original = await decode(await blob.arrayBuffer());
+        resolveDone(original);
+      } catch (e) { rejectDone(new Error(e && e.message ? e.message : 'Could not decode the recording.')); }
+    };
+    rec.start();
+    const handle = { done, stop() { if (rec.state !== 'inactive') rec.stop(); } };
+    return handle;
+  }
+
+  // ---- Game state ----
+  let step = 1;
+  const S = { original: null, reversed: null, imitation: null, imitationRev: null };
+  const stepsEl = $('#steps');
+  STEP_NAMES.forEach((n, i) => { const d = document.createElement('div'); d.className = 'dot'; d.innerHTML = '<i></i>' + (i + 1) + '. ' + n; stepsEl.appendChild(d); });
+
+  function render() {
+    stopPlayback();
+    document.querySelectorAll('[data-step]').forEach(s => s.classList.toggle('hidden', +s.dataset.step !== step));
+    [...stepsEl.children].forEach((d, i) => { d.classList.toggle('active', i + 1 === step); d.classList.toggle('done', i + 1 < step); });
+  }
+
+  // Wire a recording card (step 1 or 2)
+  function wireRecorder(card, key, onResult) {
+    const mic = $('[data-mic]', card), start = $('[data-start]', card), stop = $('[data-stop]', card);
+    const timer = $('[data-timer]', card), t = $('.t', timer), review = $('[data-review]', card), next = $('[data-next]', card);
+    mic.innerHTML = MIC_SVG;
+    let handle = null, busy = false;
+
+    function setRec(on) {
+      mic.classList.toggle('rec', on); timer.classList.toggle('rec', on);
+      start.disabled = on; stop.disabled = !on;
+    }
+    async function begin() {
+      if (busy) return; busy = true; showError(''); stopPlayback();
+      try {
+        handle = await recordOnce(s => { t.textContent = fmt(s); });
+        setRec(true); review.classList.add('hidden'); next.classList.add('hidden'); t.textContent = '0:00';
+        handle.done.then(buf => { onResult(buf); review.classList.remove('hidden'); next.classList.remove('hidden'); })
+          .catch(e => showError(e.message))
+          .finally(() => { setRec(false); busy = false; handle = null; });
+      } catch (e) { showError(e.message); busy = false; }
+    }
+    function end() { if (handle) handle.stop(); }
+    mic.onclick = () => (handle ? end() : begin());
+    start.onclick = begin; stop.onclick = end;
+    $('[data-play]', review).onclick = () => S[key] && play(S[key], $('.bar', review));
+    $('[data-stopplay]', review).onclick = stopPlayback;
+    $('[data-redo]', review).onclick = () => { stopPlayback(); review.classList.add('hidden'); next.classList.add('hidden'); t.textContent = '0:00'; S[key] = null; };
+    return { next };
+  }
+
+  function wirePlayer(card, getBuf, scope) {
+    const root = scope ? $(scope, card) : card;
+    const bar = $('.bar', root);
+    $('[data-play]', root).onclick = () => { const b = getBuf(); if (b) play(b, bar); };
+    $('[data-stopplay]', root).onclick = stopPlayback;
+  }
+
+  const c1 = $('[data-step="1"]'), c2 = $('[data-step="2"]'), c3 = $('[data-step="3"]');
+
+  wireRecorder(c1, 'original', buf => { S.original = buf; S.reversed = reverseBuffer(buf); }).next.onclick = () => { step = 2; render(); };
+
+  wirePlayer(c2, () => S.reversed, '.player');
+  wireRecorder(c2, 'imitation', buf => { S.imitation = buf; S.imitationRev = reverseBuffer(buf); }).next.onclick = () => { step = 3; render(); };
+
+  wirePlayer(c3, () => S.imitationRev, '.player');
+  const revealed = $('[data-revealed]', c3);
+  wirePlayer(c3, () => S.original, '[data-revealed]');
+  $('[data-reveal]', c3).onclick = () => { revealed.classList.remove('hidden'); $('[data-reveal]', c3).classList.add('hidden'); getCtx(); play(S.original, $('.bar', revealed)); };
+
+  $('[data-new]', c3).onclick = () => {
+    stopPlayback();
+    S.original = S.reversed = S.imitation = S.imitationRev = null;
+    [c1, c2].forEach(c => { $('[data-review]', c).classList.add('hidden'); $('[data-next]', c).classList.add('hidden'); $('.t', c).textContent = '0:00'; });
+    revealed.classList.add('hidden'); $('[data-reveal]', c3).classList.remove('hidden');
+    showError(''); step = 1; render();
+  };
+
+  window.__state = S;
+  render();
+})();
+</script>
+</body>
+</html>
